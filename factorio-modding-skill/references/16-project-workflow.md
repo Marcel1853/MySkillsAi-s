@@ -83,6 +83,7 @@ die Blaupause als Text in `blueprints/`. Daraus:
 | Script | Wozu |
 |---|---|
 | `scripts/test-all.sh` | Lint je Ordner und alle Headless-Tests parallel, eine Zeile je Prüfung |
+| `scripts/pr-check.yml` + `pr-check.py` | Pull-Requests auf GitHub prüfen |
 | `scripts/headless-test.sh` | Mod + Testmod headless, `[SELFTEST]`-Zeilen |
 | `scripts/compat-test.sh` | wie oben, zusammen mit anderen Mods (nur verlinkt), DLC abschaltbar |
 | `scripts/load-test.sh` | Lasttest: Zeit je Tick (Schnitt, 99 %, Max, Spitzen) |

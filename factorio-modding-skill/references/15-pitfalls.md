@@ -16,7 +16,7 @@
 | Szenario richtet Mods in seinem `on_init` ein (`remote.call`) | Das Szenario-`on_init` läuft **vor** dem der Mods, und der `storage` einer Mod wird bei *ihrem* `on_init` angelegt → Einrichtung im **ersten Tick** (`script.on_nth_tick(1, …)`, danach abmelden; in `on_load` neu registrieren, falls noch nicht fertig). Die Mod selbst sollte Aufrufe vor ihrem `on_init` abfangen (`State.ensure()`: fehlende Tabellen anlegen). |
 | Zahlen als Text-Schlüssel | Factorio-Lua rechnet mit Kommazahlen; `-0` wird als `"-0"` geschrieben → Schlüssel nicht aus Rechenergebnissen bilden (`key = x .. ":" .. y`). |
 | `LuaEntity.copy_settings()` per Script | Löst **kein** `on_entity_settings_pasted` aus → Kopier-Logik der Mod als eigene Funktion aufrufbar machen. |
-| Rechnen in Textfeldern | `helpers.evaluate_expression(text)` in `pcall`, `nan`/`inf` verwerfen. |
+| Rechnen in Textfeldern | `helpers.evaluate_expression(text, variablen)` in `pcall`, `nan`/`inf` verwerfen. „16k“ geht nur mit `{k = 1000}`. Variablen weglassen oder Tabelle übergeben: ein ausdrückliches `nil` scheitert, und im `pcall` merkt man es nicht. Beispiel: `05-gui-api.md`. |
 | `obj:methode()` auf LuaObjects | Factorio-Methoden mit **Punkt** aufrufen: `platform.can_leave_current_location()`. |
 | `game.paused`, `game.ticks_per_second`, `player.online` | gibt es nicht → `game.tick_paused`, `player.connected` (60 Ticks = 1 s bei Geschwindigkeit 1). |
 | Takt-Anmeldungen nach dem Laden | `script.on_nth_tick` aus `on_init` oder aus einem Handler gilt **nicht** nach dem Laden eines Spielstands → in `on_load` wieder anmelden, was noch offen ist (Merker in `storage`). |
@@ -35,6 +35,12 @@
 | Alte Fenster nach einem Mod-Update | Fenster tragen eine `GUI_VERSION` im `storage`; stimmt sie nicht, schließen statt auffrischen (sonst Absturz beim Zugriff auf fehlende Elemente). |
 | `player.opened = entity`, wenn schon dieses Entity offen ist | Schließt/öffnet neu → nur zuweisen, wenn `player.opened ~= entity`. |
 | Setzen von `player.opened` | löst `on_gui_opened` aus – eigene Panels hängen sich wie beim Klick an. |
+| Pipette (Q) auf eigenen Symbolen | Das Spiel übergeht `sprite-button` und gesperrte `choose-elem-button` → Custom-Input mit `linked_game_control = "pipette"` und `player.pipette(…)`. Nicht gesperrte Auswahlknöpfe macht das Spiel selbst (sonst doppelt). Beispiel: `05-gui-api.md`. |
+| Ware aus der Hand in einen Auswahlknopf klicken | Macht das Spiel selbst (auch Geist und Flüssigkeit), es kommt `on_gui_elem_changed` – kein eigener Code nötig. |
+| Feste Taste im Tooltip („Q“) | Falsch, sobald der Spieler sie umlegt → in der Locale `__CONTROL__pipette__`. |
+| Label in einem Knopf wird beim Überfahren schwarz | `parent_hovered_font_color` im eigenen Stil setzen. |
+| `on_gui_switched_tab` | Gibt es nicht → `on_gui_selected_tab_changed`. Checkbox: `on_gui_checked_state_changed`, Schalter: `on_gui_switch_state_changed`, Auswahlliste: `on_gui_selection_state_changed`. |
+| Eigenes Entity öffnet sich nicht aus der Ferne | Nur Haltestellen gehen aus jeder Entfernung auf → Custom-Input mit `linked_game_control = "open-gui"`, Beispiel in `07-events.md`. |
 
 ## Züge
 

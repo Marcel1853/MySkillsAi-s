@@ -75,7 +75,6 @@ def generate_mod(mod_name, title, dependencies=None):
             f"Date: {today}\n"
             f"  Major Features:\n"
             f"    - Initial release.\n"
-            f"---------------------------------------------------------------------------------------------------\n"
         )
 
     # --- settings.lua ---
@@ -221,6 +220,8 @@ def generate_mod(mod_name, title, dependencies=None):
     shutil.copy(os.path.join(SCRIPT_DIR, "package.sh"), f"{mod_dir}/tools/package.sh")
     os.chmod(f"{mod_dir}/tools/package.sh", 0o755)
     shutil.copy(os.path.join(SCRIPT_DIR, "release.yml"), f"{mod_dir}/.github/workflows/release.yml")
+    shutil.copy(os.path.join(SCRIPT_DIR, "pr-check.py"), f"{mod_dir}/tools/pr-check.py")
+    shutil.copy(os.path.join(SCRIPT_DIR, "pr-check.yml"), f"{mod_dir}/.github/workflows/pr-check.yml")
     with open(f"{mod_dir}/.gitignore", "w") as f:
         f.write(
             "# Nur lokal: Notizen, gepackte Zips, Anweisungen für KI-Assistenten\n"
@@ -261,6 +262,7 @@ def generate_mod(mod_name, title, dependencies=None):
     print(f"  - graphics/icons/, entity/, technology/")
     print(f"  - tools/package.sh (Zip nach dist/, ohne Entwicklungsdateien)")
     print(f"  - .github/workflows/release.yml (Portal-Upload, Beschreibung aus README.md, GitHub-Release)")
+    print(f"  - tools/pr-check.py + .github/workflows/pr-check.yml (prüft Pull-Requests)")
     print(f"  - .gitignore")
     print(f"  - CLAUDE.md (Projektregeln aus der Vorlage – bitte anpassen)")
     print("Noch zu tun: thumbnail.png (144x144) anlegen; erste Version von Hand im Mod-Portal hochladen.")

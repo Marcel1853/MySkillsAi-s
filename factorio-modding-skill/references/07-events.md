@@ -161,15 +161,15 @@ script.raise_event(my_event, {data = "payload"})
 |-------|-------------|------------|
 | `on_gui_click` | GUI element clicked | `element`, `player_index` |
 | `on_gui_text_changed` | Text changed in input | `element`, `player_index`, `text` |
-| `on_gui_selection_state_changed` | Selection changed | `element`, `player_index` |
-| `on_gui_checked_state_changed` | Checkbox changed | `element`, `player_index` |
-| `on_gui_value_changed` | Slider/progress changed | `element`, `player_index` |
+| `on_gui_selection_state_changed` | Selection changed (drop-down, list-box) | `element`, `player_index` |
+| `on_gui_checked_state_changed` | Checkbox or radiobutton changed | `element`, `player_index` |
+| `on_gui_switch_state_changed` | Switch flipped | `element`, `player_index` |
+| `on_gui_value_changed` | Slider changed | `element`, `player_index` |
 | `on_gui_confirmed` | Enter pressed in textfield | `element`, `player_index` |
-| `on_gui_switched_tab` | Tab changed | `element`, `player_index`, `tab` |
-| `on_gui_location_changed` | Scroll/camera moved | `element`, `player_index` |
+| `on_gui_location_changed` | Frame in `player.gui.screen` dragged | `element`, `player_index` |
 | `on_gui_elem_changed` | Element picker changed | `element`, `player_index` |
-| `on_gui_opened` | Custom GUI opened | `element`, `player_index` |
-| `on_gui_closed` | Custom GUI closed | `element`, `player_index` |
+| `on_gui_opened` | Any window opened (game or mod) | `gui_type`, `entity` / `element`, `player_index` |
+| `on_gui_closed` | Any window closed (game or mod) | `gui_type`, `entity` / `element`, `player_index` |
 | `on_gui_hover` | Mouse entered element | `element`, `player_index` |
 | `on_gui_leave` | Mouse left element | `element`, `player_index` |
 | `on_gui_selected_tab_changed` | Tab selected | `element`, `player_index` |
@@ -237,6 +237,58 @@ end, {{filter = "damage_type", damage_type = "fire"}})
 script.on_event(defines.events.on_player_crafted_item, function(event)
   -- handler
 end, {{filter = "item", name = "my-item"}})
+```
+
+## Custom Inputs (keys)
+
+Keys are prototypes; the prototype name is the event name.
+
+```lua
+-- data.lua
+data:extend({
+  -- own key, shows up in the controls menu (locale: [controls] my-mod-toggle=…)
+  {type = "custom-input", name = "my-mod-toggle", key_sequence = "CONTROL + SHIFT + M"},
+  -- listens to a key of the game: no new binding, not in the controls menu, follows the player's setting
+  {type = "custom-input", name = "my-mod-pipette", key_sequence = "", linked_game_control = "pipette"},
+  {type = "custom-input", name = "my-mod-open", key_sequence = "", linked_game_control = "open-gui"},
+})
+```
+
+```lua
+-- control.lua
+script.on_event("my-mod-toggle", function(event) ---@cast event EventData.CustomInputEvent
+  local player = game.get_player(event.player_index)
+  if player then player.print("pressed") end
+end)
+```
+
+- Fields: `player_index`, `cursor_position`, `in_gui` (mouse over a window) and `element` (GUI element under the
+  mouse, if any).
+- `consuming = "none"` is the default: your event comes **before** the game's own action, and the game still does it.
+- The `---@cast` line only tells the linter the event type; the game ignores it.
+- These events only run on key presses, so they cost no UPS. Leave early for everything that isn't yours.
+- Linux: IBus catches Ctrl + Shift + U (Unicode input) → offer an `alternative_key_sequence`.
+
+### Example: open your own entity from far away
+
+The game opens train stops from any distance, but combinators and most other entities only within reach. If your
+entity has its own window, you can handle the click outside of reach:
+
+```lua
+local function open_my_window(player, entity)
+  player.print("open " .. entity.name) -- build your window here
+end
+
+script.on_event("my-mod-open", function(event) ---@cast event EventData.CustomInputEvent
+  if event.in_gui then return end
+  local player = game.get_player(event.player_index)
+  local entity = player and player.selected
+  if not (player and entity and entity.valid and entity.name == "my-entity") then return end
+  -- something in the hand: the click isn't meant to open anything; in reach the game opens it itself
+  if not player.is_cursor_empty() or player.can_reach_entity(entity) then return end
+  if entity.force ~= player.force then return end
+  open_my_window(player, entity)
+end)
 ```
 
 ## Custom Events
