@@ -94,3 +94,14 @@ player.print({"", "Built ", {"entity-name.my-machine"}, " at ", tostring(x), ", 
 player.print({"", "[item=iron-plate]", " Iron Plate"})
 player.print({"", "[entity=assembling-machine-3]", " Assembler"})
 ```
+
+### Show the player's key in a text
+
+Write `__CONTROL__<name>__` in the .cfg instead of a fixed key. The game replaces it with the key the player has
+set, coloured like in its own tooltips. It works with the game's controls and with your own custom inputs:
+
+```
+[my-mod]
+pipette-hint=__CONTROL__pipette__: pick up this good
+toggle-hint=__CONTROL__my-mod-toggle__: open the window
+```

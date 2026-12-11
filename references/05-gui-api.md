@@ -32,17 +32,9 @@
   - [Empty Widget spacer](#empty-widget-spacer)
   - [Entity Preview](#entity-preview)
 - [GUI Events](#gui-events)
+- [Goods Icons: Pipette, Quality, Goods in Hand](#goods-icons-pipette-quality-goods-in-hand-tested-in-game-2127)
 - [GUI Styles](#gui-styles)
 - [Complete GUI Window Example](#complete-gui-window-example)
-
-
-- [GUI Roots](#)
-- [Creating GUI Elements](#)
-- [GUI Element Types](#)
-- [GUI Events](#)
-- [GUI Styles](#)
-- [Complete GUI Window Example](#)
-
 
 
 Factorio's GUI system allows mods to create custom interfaces. All GUI operations happen through `LuaGuiElement`.
@@ -489,15 +481,7 @@ script.on_event(defines.events.on_gui_text_changed, function(event)
   game.print("Text changed to: " .. text)
 end)
 
--- Selection state changed (checkbox, switch, slider, etc.)
-script.on_event(defines.events.on_gui_selection_state_changed, function(event)
-  local element = event.element
-  if element.type == "checkbox" then
-    game.print("Checkbox is " .. (element.state and "checked" or "unchecked"))
-  end
-end)
-
--- Dropdown selection changed
+-- Selection changed (drop-down, list-box)
 script.on_event(defines.events.on_gui_selection_state_changed, function(event)
   if event.element.type == "drop-down" then
     game.print("Selected: " .. event.element.get_item(event.element.selected_index))
@@ -509,9 +493,10 @@ script.on_event(defines.events.on_gui_selected_tab_changed, function(event)
   game.print("Selected tab index: " .. event.element.selected_tab_index)
 end)
 
--- Location changed (camera, scroll-pane)
+-- Window dragged (frames in player.gui.screen)
 script.on_event(defines.events.on_gui_location_changed, function(event)
-  game.print("Scrolled or moved camera")
+  local position = event.element.location
+  if position then game.print("Window moved to " .. position.x .. ", " .. position.y) end
 end)
 
 -- Elem changed (choose-elem-button)
@@ -527,19 +512,105 @@ script.on_event(defines.events.on_gui_confirmed, function(event)
   game.print("Textfield confirmed: " .. event.element.text)
 end)
 
--- Checked state changed (checkbox, switch)
+-- Checked state changed (checkbox, radiobutton)
 script.on_event(defines.events.on_gui_checked_state_changed, function(event)
   game.print("Checked: " .. tostring(event.element.state))
 end)
 
--- Value changed (slider, progressbar)
+-- Switch flipped
+script.on_event(defines.events.on_gui_switch_state_changed, function(event)
+  game.print("Switch: " .. event.element.switch_state)
+end)
+
+-- Value changed (slider)
 script.on_event(defines.events.on_gui_value_changed, function(event)
   game.print("Value: " .. event.element.slider_value)
 end)
 
--- Opened/closed (custom GUIs, not standard factorio GUIs)
--- Use script.on_event("on_gui_opened") and "on_gui_closed" for custom dialogs
+-- Opened/closed: on_gui_opened and on_gui_closed fire for the game's own windows (event.entity) and for
+-- custom ones assigned to player.opened (event.element)
 ```
+
+## Goods Icons: Pipette, Quality, Goods in Hand (tested in game, 2.1.27)
+
+What the game does by itself and what a mod has to do:
+
+| Element | Pipette (Q) | Click while holding a good |
+|---|---|---|
+| `choose-elem-button`, `locked = false` | the game does it – don't handle it yourself, or it happens twice | the game enters the good (item, ghost or fluid) and raises `on_gui_elem_changed` |
+| `choose-elem-button`, `locked = true` | ignored by the game → the mod does it | normal `on_gui_click` |
+| `sprite-button` | ignored by the game → the mod does it | normal `on_gui_click` |
+
+One handler for all windows: give every goods icon its good as a tag. Needs a custom input linked to the game's
+pipette key, see *Custom Inputs* in `07-events.md`.
+
+```lua
+-- building the icon
+local function add_goods_icon(parent, kind, name, quality, count)
+  local path = kind .. "/" .. name -- "item/iron-plate", "fluid/water"
+  if not helpers.is_valid_sprite_path(path) then return end -- mod removed
+  local button = parent.add{
+    type = "sprite-button", style = "slot_button", sprite = path, number = count,
+    tooltip = {"", prototypes[kind][name].localised_name, "\n", {"my-mod.pipette-hint"}},
+    tags = {my_goods = {kind = kind, name = name, quality = quality}},
+  }
+  if kind == "item" and quality and quality ~= "normal" then button.quality = quality end -- badge, bottom left
+  return button
+end
+
+-- my-mod-pipette = custom input with linked_game_control = "pipette"
+script.on_event("my-mod-pipette", function(event) ---@cast event EventData.CustomInputEvent
+  local element = event.element
+  local goods = element and element.valid and element.tags.my_goods --[[@as table?]]
+  if not goods then return end
+  local prototype = prototypes[goods.kind][goods.name]
+  local player = game.get_player(event.player_index)
+  if prototype and player then player.pipette(prototype, goods.quality or "normal", true) end
+end)
+```
+
+- `player.pipette(id, quality, allow_ghost)` behaves like the game's own: items from the inventory, otherwise a
+  **ghost** (nothing for free). **Fluids** only put their icon in the hand; `cursor_stack` and `cursor_ghost` stay
+  empty. Both are enough to fill filters and slots.
+- If the player already holds something, the first Q only clears the hand, as usual.
+- While a textfield has the focus, the key goes into the textfield.
+- `elem_value` of type `signal` has `type = nil` for items → `value.type or "item"`.
+- Refreshing a window: set `locked = false` before changing `elem_value`, then lock again.
+
+### Text inside a button turns black on hover
+
+A `label` placed inside a button (for example your own amount in a slot) inherits a black
+`parent_hovered_font_color`. Set it in your own style:
+
+```lua
+data.raw["gui-style"].default.my_slot_count = {
+  type = "label_style",
+  parent = "count_label",
+  parent_hovered_font_color = {1, 1, 1},
+}
+```
+
+A `sprite-button` doesn't have this problem if you use its `number`.
+
+### Number fields that calculate ("2*16k")
+
+`numeric = true` only allows digits. For calculations use a normal textfield and `helpers.evaluate_expression`:
+
+```lua
+local UNITS = {k = 1e3, K = 1e3, m = 1e6, M = 1e6, g = 1e9, G = 1e9}
+
+local function parse_number(text)
+  local ok, value = pcall(helpers.evaluate_expression, text, UNITS)
+  if not ok or value ~= value or math.abs(value) == math.huge then return nil end
+  return math.floor(value + 0.5)
+end
+```
+
+- Without the variables table "16k" is an error (`Unknown variable 'k'`).
+- Add your own variables to the table, for example `s` = stack size → "2*s".
+- Leave the second argument out or pass a table. An explicit `nil` fails (`table expected, got nil`), which is easy
+  to miss inside `pcall`: every calculation then silently does nothing.
+- Invalid or half-typed input: keep the previous value.
 
 ---
 

@@ -137,6 +137,33 @@ Die Vorlage setzt beim Release auch die **Beschreibung** aus `README.md` über
 - `.gitignore`: `docs/`, `dist/`, `CLAUDE.md`, Skill-Kopien. Bereits eingecheckte Dateien
   zusätzlich mit `git rm --cached <datei>` austragen (bleiben in der Git-Historie).
 
+### Pull-Requests prüfen (Vorlage `scripts/pr-check.yml` + `scripts/pr-check.py`)
+
+- Prüft ohne Factorio: Lua-Syntax, JSON, Übersetzungen (fehlende Schlüssel, andere Platzhalter), Changelog-Format,
+  README-Länge, geänderte Version, Packen. Das Ergebnis steht im Pull-Request unter „Checks“, Fehler direkt an der
+  Zeile. Lokal: `python3 tools/pr-check.py`.
+- **Sicherheit:** Im Pull-Request läuft Code von Fremden. Auslöser deshalb `pull_request`, **nie**
+  `pull_request_target`, nur `permissions: contents: read`, keine Secrets, `persist-credentials: false`.
+- Für Pull-Requests gilt der Workflow erst, wenn er auf dem Ziel-Branch (`main`) liegt. Vorher auf einem
+  `feature/…`-Branch ausprobieren.
+- **Ändert ein Pull-Request die Version in `info.json`, löst der Merge mit `release.yml` sofort ein Release aus.**
+  Das Script warnt davor.
+- Pull-Request mit Konflikt selbst übernehmen: `git fetch origin pull/<nr>/head`, auf einen Feature-Branch **mergen**
+  (nicht squashen oder rebasen) und den Konflikt dort lösen. Die Commits behalten ihren Autor, und GitHub markiert den
+  Pull-Request als „Merged“, sobald der Branch auf `main` landet. Meist trifft es nur `changelog.txt`.
+
+### Öffentliches Repo absichern
+
+- **`main` schützen:** Settings → Rules → Rulesets → New branch ruleset, Status „Active“, Ziel „Default branch“, nur
+  „Restrict deletions“ und „Block force pushes“. Direkt pushen geht weiter. Nicht auf alle Branches legen, wenn ein
+  Workflow einen Branch per `--force` überschreibt (die Vorlage tut das mit `release`). GitHub verlangt beim Speichern
+  eine Bestätigung – die macht der Besitzer selbst.
+- **E-Mail-Adresse verbergen:** Jeder Commit enthält die Adresse aus `git config user.email`, öffentlich lesbar. Auf
+  GitHub unter Settings → Emails „Keep my email addresses private“ und „Block command line pushes that expose my
+  email“ einschalten und im Repo die `…@users.noreply.github.com`-Adresse setzen. Vor dem Push prüfen:
+  `git log origin/main..main --format='%ae %ce' | grep -vc noreply` → `0`. Alte Commits bleiben lesbar, bis die
+  Geschichte umgeschrieben wird (Force-Push, nur nach Rückfrage).
+
 ## 7. Screenshots für die Mod-Seite (mit Grafik)
 
 Headless rendert nichts. Mit Grafik: `factorio -c <eigene config.ini> --mod-directory <ordner>
@@ -222,9 +249,10 @@ show_gui=…, show_entity_info=true, daytime=0, path="shots/01-name.jpg"}` aufru
 | `scripts/templates/selftest-mod/` | Testmod-Vorlage (`check()`, Phasen per `on_nth_tick`) |
 | `scripts/lint.sh` | `lua-language-server --check` mit den FMTK-Typen, nur Warnungen |
 | `scripts/release.yml` | GitHub-Workflow: Portal-Upload bei neuer Version, Beschreibung aus README.md, GitHub-Release; von Hand startbar (`workflow_dispatch`) |
+| `scripts/pr-check.yml` + `scripts/pr-check.py` | GitHub-Workflow und Script: prüft Pull-Requests ohne Factorio (Syntax, JSON, Locale, Changelog, Version, Packen) |
 | `scripts/templates/screenshot-mod/` | Hilfsmod für Bilder (mit Grafik), inkl. sicherem Start-/Stop-Script |
 | `scripts/templates/screenshot-mod/wiki-example/` | vollständiges Beispiel aus UTL: ganzer Wiki-Durchlauf je Szenario (Stationsfenster, Manager-Reiter, Welt, Teams, Planeten) samt Startscript |
-| `scripts/generate_mod.py` | Mod-Gerüst inkl. `.gitignore`, `tools/package.sh`, Workflow |
+| `scripts/generate_mod.py` | Mod-Gerüst inkl. `.gitignore`, `tools/package.sh`, `tools/pr-check.py`, Workflows |
 | `scripts/templates/explain-panel/` | Erklärfenster für Szenarien: Schritte, Kamera am Objekt, Zähler, verschiebbar und einklappbar (nur Vanilla-Stile) |
 | `scripts/templates/CLAUDE.md` | Vorlage für die Projektregeln im Mod-Ordner (Quellen, Code, Leistung, Tests, Release) – anpassen, nicht einfach übernehmen |
 | `scripts/test-all.sh` | Lint je Ordner + alle Headless-Tests parallel (`TESTS="script:KENNUNG …"`), zählt nur diesen Lauf |
@@ -289,6 +317,16 @@ show_gui=…, show_entity_info=true, daytime=0, path="shots/01-name.jpg"}` aufru
 - **Grafischer Start über Steam:** Mal startet Steam das Spiel direkt, mal nach der Freigabe neu.
   Ein Script, das auf das Ende des ersten Aufrufs wartet, hängt im ersten Fall bis zum Beenden des
   Spiels. Immer im Hintergrund starten und das Log abfragen.
+- **Auch ohne Cheat-Modus testen.** Übungs-Szenarien laufen oft mit `player.cheat_mode = true`; dann liegt nach der
+  Pipette ein voller Stapel in der Hand, in Survival dagegen ein Geist. Alles, was Waren in die Hand gibt, baut oder
+  verbraucht, zusätzlich mit `cheat_mode = false` und leerem Inventar prüfen (kleine Testmod genügt).
+- **Maus und Tasten lassen sich headless nicht testen** (kein Spieler). Wer sie im Spiel per Script steuert: vor
+  **jedem** Schritt prüfen, dass Factorio das aktive Fenster ist, und sonst abbrechen. Startet das Spiel nicht, landen
+  Klicks und Tasten sonst in einem anderen Programm.
+- **Beim Beheben von Fehlern eine Gegenprobe machen:** Die neue Prüfung muss mit der alten Version scheitern. Dafür die
+  alte Version per `git worktree add --detach <ordner>/<mod-name> vX.Y.Z` danebenlegen.
+- **Leistung nach Änderungen vergleichen:** Lasttest mit alter und neuer Version nacheinander, je zweimal. Unterschiede
+  zwischen zwei Läufen derselben Version zeigen, was nur Schwankung ist.
 - **Lint und `remote.call`:** Rückgaben haben keinen Typ → `local x = remote.call(…) --[[@as table]]`.
   `game.forces.player`/`game.surfaces.nauvis` meldet der Lint als unbekanntes Feld →
   `game.forces["player"]`.

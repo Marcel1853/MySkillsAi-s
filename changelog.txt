@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-11
+  Features:
+    - 05-gui-api.md: goods icons with pipette (Q), quality badge and goods in hand, text that stays readable on hover, number fields that calculate ("2*16k").
+    - 07-events.md: custom inputs, listening to the game's own keys with linked_game_control, opening an own entity from far away.
+    - 13-locale-reference.md: show the player's key in texts with __CONTROL__name__.
+    - 14-testing-and-publishing.md: checking pull requests, taking over pull requests with conflicts, protecting main, hiding the e-mail address, testing without cheat mode, controlling the mouse safely.
+    - New templates pr-check.yml and pr-check.py: check pull requests on GitHub without Factorio. generate_mod.py adds them to new mods.
+  Bugfixes:
+    - GUI events: on_gui_switched_tab does not exist; checkbox, switch, drop-down and window position were assigned to the wrong events; on_gui_switch_state_changed was missing.
+    - evaluate_expression: an explicit nil as second argument fails.
+    - generate_mod.py: no separator line at the end of the new mod's changelog.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.2
 Date: 2026-10-06
   Bugfixes:
